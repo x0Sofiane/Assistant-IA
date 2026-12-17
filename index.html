@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Démo Assistant IA — algorithme local TF-IDF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+</style>
+<style>
+  :root{
+    --bg:#ffffff; --surface:#ffffff; --surface2:#f5f5f5; --ink:#0a0a0a; --ink2:#404040;
+    --muted:#737373; --line:#e5e5e5; --line2:#d4d4d4;
+    --accent:#0a0a0a; --accent-soft:#f0f0f0; --accent-ink:#0a0a0a;
+    --user-bg:#0a0a0a; --user-ink:#ffffff;
+    --neg:#525252; --neg-soft:#f0f0f0;
+    --shadow:0 1px 2px rgba(0,0,0,.04);
+    --radius:20px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a0a0a; --surface:#111111; --surface2:#1a1a1a; --ink:#fafafa; --ink2:#d4d4d4;
+      --muted:#a3a3a3; --line:#262626; --line2:#404040;
+      --accent:#fafafa; --accent-soft:#262626; --accent-ink:#fafafa;
+      --user-bg:#fafafa; --user-ink:#0a0a0a;
+      --neg:#a3a3a3; --neg-soft:#262626;
+      --shadow:none;
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Manrope",system-ui,sans-serif;font-size:16px;line-height:1.65;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+  h1,h2,h3{font-family:"Sora",system-ui,sans-serif;line-height:1.08;margin:0;letter-spacing:-.035em}
+  p{margin:0}
+  a{color:inherit}
+  button{font-family:inherit;cursor:pointer}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+  /* ---------- top bar ---------- */
+  .topbar{border-bottom:1px solid var(--line);background:var(--bg)}
+  .topbar-in{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;min-height:56px}
+  .brand{display:flex;align-items:center;gap:10px;font-family:"IBM Plex Mono",monospace;font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ink);flex:none}
+  .top-link{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:.9rem;text-decoration:none;padding:8px 4px;min-height:36px}
+  .top-link:hover{color:var(--accent-ink)}
+
+  /* ---------- hero ---------- */
+  .hero{padding:76px 0 52px;position:relative}
+  
+  .hero-in{max-width:760px}
+  .badge{display:inline-flex;align-items:center;gap:8px;width:fit-content;max-width:100%;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-family:"IBM Plex Mono",monospace;font-size:.74rem;letter-spacing:.04em;color:var(--ink2)}
+  .badge b{color:var(--accent-ink);font-weight:600}
+  h1{font-size:clamp(2.2rem,5.4vw,3.7rem);font-weight:700;margin:26px 0 20px}
+  h1 .hl{color:var(--muted)}
+  .lede{font-size:clamp(1.02rem,2vw,1.16rem);color:var(--muted);max-width:620px;line-height:1.7}
+  .hero-stats{display:flex;flex-wrap:wrap;gap:14px 40px;margin-top:40px;padding-top:26px;border-top:1px solid var(--line)}
+  .hstat{display:flex;flex-direction:column}
+  .hstat .n{font-family:"Sora",sans-serif;font-weight:700;font-size:1.5rem;line-height:1.1;letter-spacing:-.03em}
+  .hstat .n em{font-style:normal}
+  .hstat .l{font-family:"IBM Plex Mono",monospace;font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+
+  /* ---------- main grid ---------- */
+  .grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:24px;align-items:start;padding-bottom:8px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px;border-bottom:1px solid var(--line)}
+  .card-head h2{font-size:1.02rem;font-weight:700;display:flex;align-items:center;gap:9px}
+  .card-head .sub{font-family:"IBM Plex Mono",monospace;font-size:.7rem;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+  .ghost-btn{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.82rem;font-weight:700;color:var(--ink2);min-height:36px}
+  .ghost-btn:hover{border-color:var(--line2);color:var(--ink)}
+
+  /* chat */
+  .chat-card{display:flex;flex-direction:column;overflow:hidden}
+  .messages{padding:24px;display:flex;flex-direction:column;gap:18px;overflow-y:auto;max-height:560px;min-height:250px;scroll-behavior:smooth}
+  .msg{max-width:86%;animation:msgIn .32s ease both}
+  @keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .msg.user{align-self:flex-end}
+  .msg.bot{align-self:flex-start}
+  .bubble{padding:13px 16px;border-radius:16px;font-size:.96rem}
+  .msg.user .bubble{background:var(--user-bg);color:var(--user-ink);border-bottom-right-radius:5px}
+  .msg.bot .bubble{background:var(--surface2);color:var(--ink);border-bottom-left-radius:5px}
+  .bubble p + p{margin-top:8px}
+  .msg-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-family:"IBM Plex Mono",monospace;font-size:.68rem;color:var(--muted)}
+  .tag{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 9px;color:var(--ink2)}
+  .tag.accent{border-color:transparent;background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+  .src-line{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2);font-size:.85rem;color:var(--ink2)}
+  .src-line b{color:var(--ink)}
+  .typing{display:inline-flex;gap:5px;padding:6px 2px}
+  .typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+  @keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+
+  .suggestions{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 14px}
+  .chip{background:var(--surface);border:1px solid var(--line2);border-radius:999px;padding:8px 14px;font-size:.85rem;font-weight:600;color:var(--ink2);min-height:38px;text-align:left}
+  .chip:hover{border-color:var(--ink);color:var(--ink)}
+  .composer{border-top:1px solid var(--line);padding:14px 16px calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) * 0);position:relative;background:var(--surface)}
+  .composer-row{display:flex;gap:10px;align-items:flex-end}
+  .input-wrap{flex:1;position:relative}
+  #chatInput{width:100%;border:1px solid var(--line2);background:var(--bg);color:var(--ink);border-radius:14px;padding:13px 16px;font-family:inherit;font-size:1rem;min-height:50px}
+  #chatInput::placeholder{color:var(--muted)}
+  #chatInput:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+  .send-btn{background:var(--ink);color:var(--bg);border:none;border-radius:14px;padding:0 20px;font-weight:800;font-size:.95rem;min-height:50px;display:inline-flex;align-items:center;gap:8px}
+  .send-btn:hover{opacity:.82}
+  .send-btn:disabled{opacity:.45;cursor:default}
+  .autocomplete{position:absolute;left:0;right:0;bottom:calc(100% + 8px);background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;z-index:20}
+  .autocomplete[hidden]{display:none}
+  .ac-item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line);padding:11px 16px;font-size:.9rem;color:var(--ink);min-height:44px}
+  .ac-item:last-child{border-bottom:none}
+  .ac-item:hover,.ac-item.active{background:var(--accent-soft)}
+  .ac-item .ac-score{font-family:"IBM Plex Mono",monospace;font-size:.7rem;color:var(--accent-ink);flex:none}
+  .composer-hint{font-family:"IBM Plex Mono",monospace;font-size:.68rem;color:var(--muted);margin-top:9px}
+
+  /* inspector */
+  .inspector{position:sticky;top:20px}
+  .insp-body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:20px}
+  .insp-sec h3{font-family:"IBM Plex Mono",monospace;font-size:.7rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;justify-content:space-between;align-items:baseline}
+  .insp-sec h3 .val{color:var(--accent-ink);letter-spacing:0;text-transform:none;font-size:.74rem}
+  .empty-note{font-size:.88rem;color:var(--muted)}
+  .bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;padding:5px 0}
+  .bar-row .bl{font-size:.87rem;font-weight:600;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar-row .bv{font-family:"IBM Plex Mono",monospace;font-size:.74rem;color:var(--muted)}
+  .bar-track{grid-column:1/-1;height:6px;background:var(--surface2);border-radius:99px;overflow:hidden}
+  .bar-fill{height:100%;background:var(--ink);border-radius:99px;width:0;transition:width .65s cubic-bezier(.22,1,.36,1)}
+  .bar-fill.accent{background:var(--accent)}
+  .bar-fill.dim{background:var(--line2)}
+  .tokens{display:flex;flex-wrap:wrap;gap:6px}
+  .tok{font-family:"IBM Plex Mono",monospace;font-size:.72rem;border-radius:7px;padding:3px 8px;background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+  .tok.stop{background:var(--surface2);color:var(--muted);text-decoration:line-through;font-weight:400}
+  .tok.kw{background:var(--surface2);color:var(--ink);border:1px solid var(--line)}
+  .tok.kw b{color:var(--accent-ink);font-weight:600}
+  .gauge{position:relative;height:6px;border-radius:99px;background:linear-gradient(to right,var(--line2) 0%,var(--ink) 100%);margin:14px 2px 6px}
+  .gauge-marker{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:var(--surface);border:3px solid var(--ink);transform:translate(-50%,-50%);transition:left .6s cubic-bezier(.22,1,.36,1)}
+  .gauge-labels{display:flex;justify-content:space-between;font-family:"IBM Plex Mono",monospace;font-size:.66rem;color:var(--muted)}
+  .sent-words{font-size:.8rem;color:var(--muted);margin-top:8px}
+  .sent-words .pos{color:var(--accent-ink);font-weight:700}
+  .sent-words .negw{color:var(--neg);font-weight:700}
+
+  /* sections */
+  section.block{padding:80px 0 8px}
+  .sec-head{max-width:680px;margin-bottom:32px}
+  .sec-head h2{font-size:clamp(1.6rem,3.4vw,2.25rem);font-weight:700;margin-bottom:12px}
+  .sec-head p{color:var(--muted);line-height:1.7}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;align-items:center}
+  .filter-btn{background:var(--surface);border:1px solid var(--line2);border-radius:999px;padding:7px 15px;font-size:.85rem;font-weight:700;color:var(--ink2);min-height:38px}
+  .filter-btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .kb-search{flex:1;min-width:200px;max-width:340px;margin-left:auto}
+  .kb-search input{width:100%;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:999px;padding:10px 18px;font-family:inherit;font-size:.95rem;min-height:42px}
+  .kb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .kb-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:left;width:100%;display:flex;flex-direction:column;gap:8px;transition:border-color .2s,transform .2s;color:var(--ink)}
+  .kb-card:hover{border-color:var(--ink)}
+  .kb-cat{font-family:"IBM Plex Mono",monospace;font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .kb-card h3{font-size:1rem;font-weight:700}
+  .kb-card p{font-size:.88rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .kb-score{margin-top:auto;padding-top:6px}
+  .kb-score .bar-track{height:5px}
+  .kb-score .bv{font-family:"IBM Plex Mono",monospace;font-size:.68rem;color:var(--muted);display:block;margin-top:5px}
+  .kb-none{grid-column:1/-1;text-align:center;color:var(--muted);padding:36px 0;font-size:.95rem}
+
+  /* pipeline */
+  .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .step{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px}
+  .step .num{font-family:"IBM Plex Mono",monospace;font-size:.74rem;color:var(--muted);font-weight:600}
+  .step h3{font-size:1rem;margin:10px 0 8px}
+  .step p{font-size:.88rem;color:var(--muted)}
+  .step code{font-family:"IBM Plex Mono",monospace;font-size:.76rem;background:var(--surface2);border-radius:6px;padding:1px 6px;color:var(--ink2)}
+  .honest{margin-top:16px;border:1px solid var(--line);border-radius:16px;padding:18px 20px;background:var(--surface);display:flex;gap:14px;align-items:flex-start}
+  .honest .ic{flex:none;width:34px;height:34px;border-radius:10px;background:var(--accent-soft);color:var(--accent-ink);display:grid;place-items:center;font-family:"Sora",sans-serif;font-weight:800}
+  .honest p{font-size:.92rem;color:var(--ink2)}
+  .honest b{color:var(--ink)}
+
+  /* text analysis */
+  .ana-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}
+  .ana-card{padding:20px}
+  .ana-card label{font-weight:700;font-size:.92rem;display:block;margin-bottom:10px}
+  #anaInput{width:100%;min-height:150px;resize:vertical;border:1px solid var(--line2);background:var(--bg);color:var(--ink);border-radius:14px;padding:14px 16px;font-family:inherit;font-size:.98rem;line-height:1.55}
+  #anaInput:focus{outline:2px solid var(--accent);border-color:transparent}
+  .ana-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .primary-btn{background:var(--ink);color:var(--bg);border:none;border-radius:12px;padding:0 22px;font-weight:800;min-height:48px;font-size:.95rem}
+  .primary-btn:hover{opacity:.82}
+  .ana-results{display:flex;flex-direction:column;gap:20px}
+  .stat-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .stat{background:var(--surface2);border-radius:12px;padding:12px;text-align:center}
+  .stat .n{font-family:"Sora",sans-serif;font-weight:800;font-size:1.2rem}
+  .stat .l{font-family:"IBM Plex Mono",monospace;font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:2px}
+
+  footer{border-top:1px solid var(--line);margin-top:88px;padding:32px 0 40px}
+  .foot-in{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;align-items:center;font-size:.88rem;color:var(--muted)}
+  .foot-in a{font-weight:700;color:var(--ink2);text-decoration:none;padding:6px 0;display:inline-block}
+  .foot-in a:hover{color:var(--accent-ink)}
+
+  .reveal{transition:opacity .55s ease,transform .55s ease}
+
+  @media (max-width:960px){
+    .grid{grid-template-columns:1fr}
+    .inspector{position:static}
+    .kb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .ana-grid{grid-template-columns:1fr}
+  }
+  @media (max-width:600px){
+    .wrap{padding:0 16px}
+    .brand{font-size:.66rem;letter-spacing:.05em;white-space:nowrap}
+    .top-link{white-space:nowrap;font-size:.86rem}
+    .badge{border-radius:14px;line-height:1.5}
+    .hero{padding:44px 0 34px}
+    .messages{max-height:480px;min-height:300px;padding:16px}
+    .msg{max-width:92%}
+    .suggestions{padding:0 16px 12px}
+    .kb-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr}
+    .kb-search{margin-left:0;max-width:none;flex-basis:100%}
+    .stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .send-btn{padding:0 16px}
+    section.block{padding:56px 0 4px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+    .reveal{opacity:1;transform:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand"><span class="dot" aria-hidden="true"></span> Démo · algorithme local</div>
+    <a class="top-link" href="https://x0sofiane.github.io" target="_blank" rel="noopener">Portfolio de Sofiane <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap hero-in">
+    <span class="badge"><b>TF-IDF + similarité cosinus</b> · aucune API externe · 100 % navigateur</span>
+    <h1>Un assistant qui cherche, classe <span class="hl">et explique</span> ses réponses.</h1>
+    <p class="lede">Posez une question sur les services web et IA : l'algorithme indexe une base de connaissances intégrée, mesure la pertinence de chaque document et vous montre exactement pourquoi il répond ce qu'il répond.</p>
+    <div class="hero-stats" aria-label="Chiffres de la démonstration">
+      <div class="hstat"><span class="n" id="statDocs">—</span><span class="l">documents indexés</span></div>
+      <div class="hstat"><span class="n" id="statTerms">—</span><span class="l">termes au vocabulaire</span></div>
+      <div class="hstat"><span class="n"><em>0</em></span><span class="l">appel réseau</span></div>
+      <div class="hstat"><span class="n" id="statTime">—</span><span class="l">temps de recherche</span></div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="grid">
+
+    <!-- ===== Chat ===== -->
+    <section class="card chat-card" id="chatCard" aria-label="Assistant conversationnel">
+      <div class="card-head">
+        <h2>Assistant</h2>
+        <span class="sub">recherche sémantique locale</span>
+        <button class="ghost-btn" id="clearBtn" type="button">Effacer</button>
+      </div>
+      <div class="messages" id="messages" aria-live="polite"></div>
+      <div class="suggestions" id="suggestions" aria-label="Questions suggérées"></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <div class="composer-row">
+          <div class="input-wrap">
+            <div class="autocomplete" id="autocomplete" hidden role="listbox" aria-label="Suggestions de questions"></div>
+            <label class="mono" for="chatInput" style="position:absolute;left:-9999px">Votre question</label>
+            <input id="chatInput" type="text" placeholder="Ex. : combien coûte un site vitrine ?" enterkeyhint="send" />
+          </div>
+          <button class="send-btn" id="sendBtn" type="submit">Envoyer <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="composer-hint">Entrée pour envoyer · les suggestions apparaissent pendant la frappe, classées par pertinence</p>
+      </form>
+    </section>
+
+    <!-- ===== Inspector ===== -->
+    <aside class="card inspector" aria-label="Inspection de l'algorithme">
+      <div class="card-head">
+        <h2>Dans la machine</h2>
+        <span class="sub">dernière requête</span>
+      </div>
+      <div class="insp-body" id="inspector">
+        <p class="empty-note">Posez une question : vous verrez ici la tokenisation, l'intention détectée, les scores de pertinence de chaque document et le sentiment de votre phrase — calculés en direct, dans votre navigateur.</p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===== Knowledge base ===== -->
+  <section class="block reveal" id="kb">
+    <div class="sec-head">
+      <h2>La base de connaissances</h2>
+      <p>Les documents que l'assistant peut retrouver. Cherchez dedans avec le même algorithme TF-IDF, filtrez par catégorie, ou touchez une carte pour poser la question correspondante.</p>
+    </div>
+    <div class="filters" id="kbFilters" role="group" aria-label="Filtrer par catégorie">
+      <div class="kb-search">
+        <label for="kbSearch" style="position:absolute;left:-9999px">Rechercher dans la base</label>
+        <input id="kbSearch" type="search" placeholder="Rechercher : réservation, SEO, chatbot…" />
+      </div>
+    </div>
+    <div class="kb-grid" id="kbGrid"></div>
+  </section>
+
+  <!-- ===== How it works ===== -->
+  <section class="block reveal" id="how">
+    <div class="sec-head">
+      <h2>Comment ça marche, vraiment</h2>
+      <p>Pas de boîte noire : quatre étapes classiques du traitement automatique du langage, exécutées en JavaScript sur cette page.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <span class="num">01</span>
+        <h3>Tokenisation</h3>
+        <p>Le texte est découpé en mots, les accents sont normalisés, les mots vides (<code>le</code>, <code>de</code>, <code>pour</code>…) retirés et chaque terme réduit à sa racine : <code>réservations</code> devient <code>reserv</code>.</p>
+      </div>
+      <div class="step">
+        <span class="num">02</span>
+        <h3>Pondération TF-IDF</h3>
+        <p>Chaque terme reçoit un poids : fréquent dans un document, rare dans le reste de la base = important. <code>idf = log((N+1)/(df+1)) + 1</code>, titres et étiquettes comptent double ou triple.</p>
+      </div>
+      <div class="step">
+        <span class="num">03</span>
+        <h3>Similarité cosinus</h3>
+        <p>Question et documents deviennent des vecteurs. L'angle entre eux donne un score de 0 à 1 : c'est la barre de pertinence que vous voyez pour chaque résultat.</p>
+      </div>
+      <div class="step">
+        <span class="num">04</span>
+        <h3>Intention &amp; sentiment</h3>
+        <p>Un classifieur par lexique pondéré détecte si vous parlez prix, délai ou devis ; un second lexique estime le sentiment, négations comprises (<code>pas cher</code> ≠ <code>cher</code>).</p>
+      </div>
+    </div>
+    <div class="honest">
+      <div class="ic" aria-hidden="true">i</div>
+      <p><b>Limites assumées :</b> ce n'est pas un grand modèle de langage. Il ne génère pas de texte et ne sait rien en dehors de sa base intégrée — il retrouve, classe et cite des passages. C'est exactement le socle d'un assistant FAQ d'entreprise, avant de brancher, si besoin, un vrai modèle via API.</p>
+    </div>
+  </section>
+
+  <!-- ===== Text analysis ===== -->
+  <section class="block reveal" id="analysis">
+    <div class="sec-head">
+      <h2>Analyse de texte libre</h2>
+      <p>Collez un avis client, un e-mail, un paragraphe : extraction des mots-clés par TF-IDF, sentiment par lexique et statistiques de lisibilité, toujours en local.</p>
+    </div>
+    <div class="ana-grid">
+      <div class="card ana-card">
+        <label for="anaInput">Texte à analyser</label>
+        <textarea id="anaInput">Notre nouveau site est rapide, moderne et facile à utiliser. Les clients réservent en ligne, les clients reviennent, et le référencement du site progresse chaque semaine. Seul bémol : la page contact reste lente sur mobile, ce qui est frustrant pour les clients.</textarea>
+        <div class="ana-actions">
+          <button class="primary-btn" id="anaBtn" type="button">Analyser le texte</button>
+          <button class="ghost-btn" id="anaExampleBtn" type="button" style="min-height:48px;padding:0 18px">Autre exemple</button>
+        </div>
+      </div>
+      <div class="ana-results" id="anaResults" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-in">
+    <span>Démo réalisée par Sofiane Aibibaouen — algorithme TF-IDF, cosinus et classification d'intention en JavaScript pur.</span>
+    <a href="https://x0sofiane.github.io" target="_blank" rel="noopener">x0sofiane.github.io ↗</a>
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ================================================================
+   Base de connaissances intégrée (démonstration)
+   ================================================================ */
+var KB = [
+ {id:"vitrine", cat:"Services", title:"Créer un site vitrine premium",
+  q:"Que comprend un site vitrine premium ?",
+  tags:"site vitrine entreprise commerce présentation design animations",
+  body:"Un site vitrine premium présente votre activité avec un design soigné, des animations maîtrisées et une navigation pensée pour convertir les visiteurs en clients. Il comprend en général une page d'accueil, la présentation des services, des témoignages, une galerie et un formulaire de contact, le tout adapté au mobile."},
+ {id:"tarifs", cat:"Tarifs & délais", title:"Combien coûte un site web ?",
+  q:"Combien coûte un site vitrine ?",
+  tags:"prix tarif coût budget euros devis combien",
+  body:"À titre d'exemple, un site vitrine simple se situe souvent entre 300 et 600 €, sans abonnement obligatoire. Le prix dépend du nombre de pages, des fonctionnalités (réservation, boutique, espace client) et du contenu à créer. Un devis précis se fait après un échange sur vos besoins réels."},
+ {id:"delais", cat:"Tarifs & délais", title:"Quels délais pour livrer un site ?",
+  q:"Quels sont les délais de livraison ?",
+  tags:"délai durée temps livraison semaines rapide quand",
+  body:"Un site vitrine est généralement livré en une à trois semaines selon la complexité et la disponibilité de vos textes et photos. Une application web sur mesure demande plutôt quatre à huit semaines. Un calendrier précis est fixé dès le devis, avec des points d'avancement réguliers."},
+ {id:"seo", cat:"Visibilité", title:"Référencement naturel (SEO)",
+  q:"Comment améliorer mon référencement Google ?",
+  tags:"seo référencement google visibilité recherche mots-clés classement",
+  body:"Le référencement naturel consiste à rendre votre site visible sur Google sans publicité : structure technique propre, vitesse de chargement, contenus qui répondent aux vraies recherches de vos clients et fiche d'établissement optimisée. Les résultats se construisent sur quelques semaines à quelques mois."},
+ {id:"ecommerce", cat:"Services", title:"Boutique en ligne et e-commerce",
+  q:"Pouvez-vous créer une boutique en ligne ?",
+  tags:"boutique e-commerce vente produits paiement commande panier",
+  body:"Une boutique en ligne permet de vendre vos produits avec catalogue, panier, paiement sécurisé par carte et gestion des commandes. Elle convient aussi bien à un artisan qu'à un commerce local qui veut vendre au-delà de son quartier, avec livraison ou retrait en magasin."},
+ {id:"reservation", cat:"Services", title:"Réservation et rendez-vous en ligne",
+  q:"Mes clients peuvent-ils réserver en ligne ?",
+  tags:"réservation rendez-vous agenda créneaux planning booking",
+  body:"Un module de réservation en ligne laisse vos clients choisir un créneau à toute heure, avec confirmation automatique et rappels par e-mail. C'est idéal pour les barbiers, salons, restaurants, coachs et professions libérales : moins d'appels, moins d'oublis, un agenda toujours à jour."},
+ {id:"maintenance", cat:"Suivi", title:"Maintenance et mises à jour",
+  q:"Qui s'occupe de la maintenance du site ?",
+  tags:"maintenance mises à jour suivi corrections évolutions support",
+  body:"Après la livraison, la maintenance couvre les mises à jour de sécurité, les sauvegardes, les petites corrections et les évolutions de contenu. Vous pouvez gérer les textes vous-même ou déléguer entièrement, avec un interlocuteur unique qui connaît votre site."},
+ {id:"hebergement", cat:"Technique", title:"Hébergement et nom de domaine",
+  q:"Comment fonctionne l'hébergement et le nom de domaine ?",
+  tags:"hébergement domaine serveur dns certificat ssl mise en ligne",
+  body:"Le nom de domaine est votre adresse (par exemple votreboutique.fr), l'hébergement est l'espace où vivent les fichiers du site. Les deux se renouvellent chaque année pour quelques dizaines d'euros. La configuration technique, le certificat de sécurité HTTPS et la mise en ligne peuvent être pris en charge de bout en bout."},
+ {id:"responsive", cat:"Technique", title:"Design responsive, pensé mobile d'abord",
+  q:"Le site sera-t-il adapté au téléphone ?",
+  tags:"responsive mobile téléphone tablette adaptation écran",
+  body:"Plus de la moitié des visites viennent du téléphone : chaque site est conçu mobile d'abord, puis adapté à la tablette et à l'ordinateur. Textes lisibles, boutons faciles à toucher, chargement rapide même en 4G — l'expérience reste fluide sur tous les écrans."},
+ {id:"chatbot", cat:"IA", title:"Assistant conversationnel IA pour votre site",
+  q:"Un assistant IA peut-il répondre à mes clients ?",
+  tags:"chatbot assistant ia conversationnel questions réponses faq automatique",
+  body:"Un assistant conversationnel répond instantanément aux questions fréquentes de vos clients — horaires, tarifs, réservations — à partir de votre propre base de connaissances. Cette page en est une démonstration : recherche sémantique locale d'abord, puis, si besoin, branchement d'un modèle de langage via API pour des réponses plus libres."},
+ {id:"automatisation", cat:"IA", title:"Automatiser les tâches répétitives",
+  q:"Quelles tâches peut-on automatiser ?",
+  tags:"automatisation scripts tâches répétitives e-mails factures relances gain de temps",
+  body:"Relances clients, génération de factures, tri d'e-mails, mise à jour de tableaux, notifications : beaucoup de tâches répétitives peuvent être automatisées par de petits scripts fiables. Le gain se mesure en heures chaque semaine, et les erreurs de saisie disparaissent."},
+ {id:"semantique", cat:"IA", title:"Recherche sémantique dans vos documents",
+  q:"Comment fonctionne la recherche sémantique ?",
+  tags:"recherche sémantique documents tf-idf vecteurs pertinence classement",
+  body:"La recherche sémantique classe les documents par pertinence plutôt que par simple présence de mots. Ici, TF-IDF pondère chaque terme et la similarité cosinus compare la question à chaque document : c'est le principe utilisé par les moteurs de recherche, à petite échelle et en toute transparence."},
+ {id:"donnees", cat:"IA", title:"Analyse de données et tableaux de bord",
+  q:"Pouvez-vous analyser mes données de vente ?",
+  tags:"données analyse tableau de bord graphiques statistiques ventes rapports",
+  body:"Vos ventes, réservations ou inscriptions peuvent devenir des tableaux de bord clairs : évolution dans le temps, meilleurs produits, heures de pointe. L'analyse révèle ce qui marche vraiment et aide à décider, au lieu de piloter à l'instinct."},
+ {id:"application", cat:"Services", title:"Application web sur mesure",
+  q:"Quelle différence entre un site et une application web ?",
+  tags:"application web dashboard crud espace client gestion données logiciel",
+  body:"Une application web va au-delà de la vitrine : comptes utilisateurs, tableau de bord, gestion de données, recherche et filtres, rôles et permissions. C'est un outil de travail accessible depuis n'importe quel navigateur, construit autour de votre métier plutôt qu'un modèle générique."},
+ {id:"securite", cat:"Technique", title:"Sécurité et sauvegardes",
+  q:"Mon site sera-t-il sécurisé ?",
+  tags:"sécurité sécurisé sauvegardes protection piratage ssl données rgpd",
+  body:"La sécurité repose sur des bases simples et rigoureuses : HTTPS partout, mots de passe robustes, mises à jour régulières, sauvegardes automatiques et collecte de données limitée au nécessaire, dans le respect du RGPD. En cas de problème, une sauvegarde récente permet de restaurer le site rapidement."},
+ {id:"accessibilite", cat:"Technique", title:"Accessibilité web",
+  q:"Le site sera-t-il accessible à tous ?",
+  tags:"accessibilité handicap contraste clavier lecteur écran inclusion",
+  body:"Un site accessible se lit au clavier, garde des contrastes suffisants, décrit ses images et reste compréhensible avec un lecteur d'écran. C'est une obligation pour beaucoup d'organismes, et surtout une façon de n'exclure aucun client potentiel."},
+ {id:"contenu", cat:"Visibilité", title:"Textes, photos et contenu",
+  q:"Qui rédige les textes du site ?",
+  tags:"contenu rédaction textes photos images blog articles",
+  body:"Des textes clairs et des photos authentiques font la différence. Vous pouvez fournir vos contenus, être aidé pour les structurer, ou déléguer la rédaction. L'essentiel : répondre aux questions réelles de vos clients, dans vos mots, sans jargon."},
+ {id:"refonte", cat:"Services", title:"Refonte d'un site existant",
+  q:"Pouvez-vous refondre mon site actuel ?",
+  tags:"refonte refondre ancien site moderniser améliorer redesign obsolète",
+  body:"Si votre site est daté, lent ou invisible sur mobile, une refonte repart de ce qui fonctionne — vos contenus, votre référencement — avec un design actuel et une technique propre. L'audit de départ identifie ce qu'il faut garder, corriger ou abandonner."},
+ {id:"devis", cat:"Tarifs & délais", title:"Démarrer un projet et demander un devis",
+  q:"Comment démarrer un projet avec vous ?",
+  tags:"devis contact démarrer projet échange besoins rendez-vous",
+  body:"Tout commence par un échange court sur votre activité et vos objectifs, puis un devis détaillé et sans engagement. Vous pouvez écrire via le portfolio : décrivez votre commerce, ce que le site doit accomplir et vos délais — réponse rapide et honnête sur la faisabilité."},
+ {id:"formation", cat:"Suivi", title:"Formation et autonomie",
+  q:"Pourrai-je modifier le site moi-même ?",
+  tags:"formation autonomie modifier gérer apprendre tutoriel",
+  body:"À la livraison, une courte formation vous montre comment modifier textes, photos et horaires en autonomie. Un guide simple reste à disposition, et l'aide reste possible pour les changements plus techniques."},
+ {id:"performance", cat:"Technique", title:"Vitesse et performance",
+  q:"Pourquoi la vitesse du site compte-t-elle ?",
+  tags:"vitesse performance chargement lent rapide optimisation",
+  body:"Un site lent fait fuir les visiteurs et pénalise le référencement. Images optimisées, code léger et hébergement adapté permettent des pages qui s'affichent en moins d'une seconde, même sur mobile. La performance se mesure, elle ne se devine pas."},
+ {id:"multilingue", cat:"Services", title:"Site multilingue",
+  q:"Le site peut-il exister en plusieurs langues ?",
+  tags:"multilingue langues traduction anglais international visiteurs",
+  body:"Un site multilingue accueille vos clients étrangers dans leur langue, avec des adresses propres pour chaque version et un référencement adapté à chaque marché. Français et anglais couvrent la plupart des besoins ; d'autres langues s'ajoutent selon votre clientèle."}
+];
+
+/* ================================================================
+   Traitement du langage : tokenisation, TF-IDF, cosinus
+   ================================================================ */
+var STOPWORDS = {};
+("le la les de des du un une et est sont à au aux en dans que qui quoi dont où ce cet cette ces il elle ils elles nous vous je tu on se sa son ses leur leurs pour par sur sous chez avec sans vers mais ou donc car ni ne pas plus moins très trop peu beaucoup aussi comme tout tous toute toutes même autre autres être avoir sera serait suis sommes faire peut notre nos votre vos mon ma mes ton ta tes seul seule chaque vraiment peuvent veux veut voudrais aimerais savoir dire merci bonjour salut hello bonsoir coucou svp sil vous plaît alors quand comment pourquoi quel quelle quels quelles combien est-ce cest jai cest-il y a an the of to and in is for on with how what can i do you").split(" ").forEach(function(w){STOPWORDS[normalize(w)]=1;});
+
+function normalize(s){
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/œ/g,"oe").replace(/æ/g,"ae");
+}
+/* Racine légère : suffixes français fréquents, appliquée des deux côtés */
+function stem(w){
+  if(w.length<=3) return w;
+  if(w.length>=8 && (w.slice(-3)==="ent"||w.slice(-3)==="ant")) w=w.slice(0,-3);
+  var rules=[["issements",""],["issement",""],["ibilites",""],["ibilite",""],["ibles",""],["ible",""],["isees",""],["isee",""],["ises",""],["ise",""],["ifications","ifi"],["ification","ifi"],["atrices",""],["atrice",""],["ateurs",""],["ateur",""],["ations",""],["ation",""],["itions",""],["ition",""],["aisons",""],["aison",""],["ences",""],["ence",""],["ances",""],["ance",""],["iques",""],["ique",""],["ables",""],["able",""],["istes",""],["iste",""],["euses",""],["euse",""],["eux",""],["ives",""],["ive",""],["ifs",""],["if",""],["eaux","eau"],["aux","al"],["ement",""],["amment",""],["emment",""],["ité",""],["ites",""],["er",""],["ez",""],["ir",""]];
+  for(var i=0;i<rules.length;i++){
+    var suf=normalize(rules[i][0]);
+    if(w.length-suf.length>=3 && w.slice(-suf.length)===suf){ w=w.slice(0,w.length-suf.length)+rules[i][1]; break; }
+  }
+  if(w.length>4 && w.slice(-2)==="es") w=w.slice(0,-2);
+  else if(w.length>3 && (w.slice(-1)==="e"||w.slice(-1)==="s")) w=w.slice(0,-1);
+  return w;
+}
+function tokenize(text, keepStops){
+  var raw = normalize(text).split(/[^a-z0-9]+/).filter(function(t){return t.length>1;});
+  var kept=[], stopped=[];
+  raw.forEach(function(t){
+    if(STOPWORDS[t]){ stopped.push(t); }
+    else kept.push(stem(t));
+  });
+  return keepStops ? {kept:kept, stopped:stopped, raw:raw} : kept;
+}
+
+/* Index TF-IDF de la base (titres x3, étiquettes x2) */
+var DF={}, DOC_TOKENS=[], DOC_VEC=[], IDF={};
+KB.forEach(function(doc){
+  var toks=[];
+  tokenize(doc.title).forEach(function(t){toks.push(t,t,t);});
+  tokenize(doc.tags).forEach(function(t){toks.push(t,t);});
+  tokenize(doc.body).forEach(function(t){toks.push(t);});
+  DOC_TOKENS.push(toks);
+  var seen={};
+  toks.forEach(function(t){ if(!seen[t]){seen[t]=1; DF[t]=(DF[t]||0)+1;} });
+});
+Object.keys(DF).forEach(function(t){ IDF[t]=Math.log((KB.length+1)/(DF[t]+1))+1; });
+var MAX_IDF = Math.log(KB.length+1)+1;
+var AVG_IDF = Object.keys(IDF).reduce(function(a,t){return a+IDF[t];},0)/Math.max(1,Object.keys(IDF).length);
+
+function vectorize(tokens){
+  var tf={};
+  tokens.forEach(function(t){ tf[t]=(tf[t]||0)+1; });
+  var vec={}, norm=0;
+  Object.keys(tf).forEach(function(t){
+    var w=(1+Math.log(tf[t]))*(IDF[t]!==undefined?IDF[t]:MAX_IDF);
+    vec[t]=w; norm+=w*w;
+  });
+  norm=Math.sqrt(norm)||1;
+  Object.keys(vec).forEach(function(t){ vec[t]/=norm; });
+  return vec;
+}
+DOC_TOKENS.forEach(function(toks){ DOC_VEC.push(vectorize(toks)); });
+
+function cosine(a,b){
+  var s=0, small=Object.keys(a).length<Object.keys(b).length?a:b, big=small===a?b:a;
+  Object.keys(small).forEach(function(t){ if(big[t]) s+=small[t]*big[t]; });
+  return s;
+}
+function search(query){
+  var t0=performance.now();
+  var tk=tokenize(query,true);
+  var qv=vectorize(tk.kept);
+  var results=KB.map(function(doc,i){
+    var score=cosine(qv,DOC_VEC[i]);
+    var contrib=[];
+    Object.keys(qv).forEach(function(t){
+      if(DOC_VEC[i][t]) contrib.push({term:t, value:qv[t]*DOC_VEC[i][t]});
+    });
+    contrib.sort(function(x,y){return y.value-x.value;});
+    return {doc:doc, index:i, score:score, contrib:contrib};
+  }).sort(function(a,b){return b.score-a.score;});
+  return {tokens:tk, qv:qv, results:results, ms:performance.now()-t0};
+}
+
+/* ================================================================
+   Classification d'intention (lexique pondéré)
+   ================================================================ */
+var INTENTS=[
+ {id:"salutation", label:"Salutation", words:{bonjour:3,salut:3,hello:3,bonsoir:3,coucou:3,hey:2}},
+ {id:"prix", label:"Question de prix", words:{prix:3,cout:3,tarif:3,budget:2,cher:2,euro:2,combien:2,payer:2,gratuit:1}},
+ {id:"delai", label:"Question de délai", words:{delai:3,duree:2,livraison:2,semaine:2,rapide:1,quand:1,temps:1,long:1}},
+ {id:"devis", label:"Demande de devis / contact", words:{devis:3,contact:3,demarrer:2,commencer:2,rendez:2,appeler:2,email:2,projet:1,travailler:1,embaucher:2}},
+ {id:"technique", label:"Question technique", words:{hebergement:2,domaine:2,securite:2,performance:2,vitesse:2,code:2,technique:2,serveur:2,ssl:2,rgpd:2,mobile:1}},
+ {id:"comparaison", label:"Comparaison / choix", words:{mieux:2,difference:2,versus:2,choisir:2,plutot:2,comparer:2,avantage:1}},
+ {id:"remerciement", label:"Remerciement", words:{merci:3,parfait:1,super:1,genial:1,excellent:1}},
+ {id:"aurevoir", label:"Au revoir", words:{revoir:3,bye:3,bientot:2,bonne:1,journee:1}}
+];
+/* Les clés du lexique passent par la même racine que les questions */
+INTENTS.forEach(function(it){
+  var stemmed={};
+  Object.keys(it.words).forEach(function(k){ stemmed[stem(normalize(k))]=it.words[k]; });
+  it.words=stemmed;
+});
+function classifyIntent(query){
+  var toks=normalize(query).split(/[^a-z0-9]+/).filter(Boolean).map(stem);
+  var scored=INTENTS.map(function(it){
+    var s=0;
+    toks.forEach(function(t){ if(it.words[t]) s+=it.words[t]; });
+    return {id:it.id,label:it.label,score:s};
+  }).sort(function(a,b){return b.score-a.score;});
+  var top=scored[0];
+  if(!top || top.score===0){
+    return {id:"generale",label:"Question d'information",confidence:0.55,ranking:scored.slice(0,3).map(function(r){return{label:r.label,p:0};})};
+  }
+  /* confiance : part du score gagnant, adoucie */
+  var total=scored.reduce(function(a,r){return a+r.score;},0);
+  var conf=Math.min(0.97, 0.45+0.55*(top.score/(total+1)));
+  return {id:top.id,label:top.label,confidence:conf,
+    ranking:scored.slice(0,3).map(function(r){return{label:r.label,p:Math.min(0.97,0.45+0.55*(r.score/(total+1)))*(r.score?1:0)};})};
+}
+
+/* ================================================================
+   Sentiment par lexique (avec négations)
+   ================================================================ */
+var POS={}, NEG={};
+"excellent super parfait génial rapide facile beau moderne efficace content satisfait bien bon clair fiable innovant fluide agréable réussi confiance merci bravo magnifique impeccable ravi enchanté".split(" ").forEach(function(w){POS[stem(normalize(w))]=1;});
+"cher lent difficile problème bug erreur mauvais déçu compliqué obsolète cassé nul retard frustrant invisible dépassé horrible catastrophique décevant pénible agaçant".split(" ").forEach(function(w){NEG[stem(normalize(w))]=1;});
+function sentiment(text){
+  var toks=normalize(text).split(/[^a-z0-9]+/).filter(Boolean);
+  var pos=[],neg=[],score=0;
+  toks.forEach(function(raw,i){
+    var t=stem(raw), pol=0;
+    if(POS[t]) pol=1; else if(NEG[t]) pol=-1;
+    if(pol!==0){
+      var prev=toks.slice(Math.max(0,i-2),i);
+      if(prev.indexOf("pas")>-1||prev.indexOf("non")>-1||prev.indexOf("jamais")>-1||prev.indexOf("sans")>-1) pol=-pol;
+      score+=pol;
+      (pol>0?pos:neg).push(raw);
+    }
+  });
+  var norm = (pos.length+neg.length) ? score/(pos.length+neg.length) : 0;
+  var label = norm>0.25?"Positif":(norm<-0.25?"Négatif":"Neutre");
+  return {score:norm,label:label,pos:pos,neg:neg};
+}
+
+/* Mots-clés : TF-IDF du texte contre l'IDF de la base */
+function keywords(text, n){
+  var tf={}, surface={};
+  text.split(/[^A-Za-z\u00C0-\u00FF0-9]+/).forEach(function(raw){
+    if(raw.length<2) return;
+    var norm=normalize(raw);
+    if(STOPWORDS[norm]) return;
+    var t=stem(norm);
+    tf[t]=(tf[t]||0)+1;
+    if(!surface[t]) surface[t]={};
+    var form=raw.toLowerCase();
+    surface[t][form]=(surface[t][form]||0)+1;
+  });
+  return Object.keys(tf).map(function(t){
+    var best=Object.keys(surface[t]).sort(function(a,b){return surface[t][b]-surface[t][a];})[0];
+    return {term:best, weight:(1+Math.log(tf[t]))*(IDF[t]!==undefined?IDF[t]:AVG_IDF), count:tf[t]};
+  }).sort(function(a,b){return b.weight-a.weight;}).slice(0,n||6);
+}
+
+/* ================================================================
+   Interface
+   ================================================================ */
+function $(id){return document.getElementById(id);}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function pct(x){return Math.round(x*100)+" %";}
+
+$("statDocs").textContent=KB.length;
+$("statTerms").textContent=Object.keys(DF).length;
+$("statTime").textContent="—";
+
+var messagesEl=$("messages"), suggestionsEl=$("suggestions"), inputEl=$("chatInput");
+var DEFAULT_SUGGESTIONS=["Combien coûte un site vitrine ?","Un assistant IA peut-il répondre à mes clients ?","Mes clients peuvent-ils réserver en ligne ?","Comment améliorer mon référencement Google ?"];
+
+function renderSuggestions(list){
+  suggestionsEl.innerHTML="";
+  list.slice(0,4).forEach(function(q){
+    var b=document.createElement("button");
+    b.type="button"; b.className="chip"; b.textContent=q;
+    b.addEventListener("click",function(){ ask(q); });
+    suggestionsEl.appendChild(b);
+  });
+}
+function addMessage(role, html, metaHtml){
+  var wrap=document.createElement("div");
+  wrap.className="msg "+role;
+  wrap.innerHTML='<div class="bubble">'+html+'</div>'+(metaHtml?'<div class="msg-meta">'+metaHtml+'</div>':"");
+  messagesEl.appendChild(wrap);
+  messagesEl.scrollTop=messagesEl.scrollHeight;
+  return wrap;
+}
+function relatedSuggestions(topDoc, results){
+  var out=[];
+  results.forEach(function(r){
+    if(out.length>=3) return;
+    if(r.doc.id!==topDoc.id && r.score>0.04) out.push(r.doc.q);
+  });
+  KB.forEach(function(d){
+    if(out.length>=3) return;
+    if(d.cat===topDoc.cat && d.id!==topDoc.id && out.indexOf(d.q)===-1) out.push(d.q);
+  });
+  DEFAULT_SUGGESTIONS.forEach(function(q){ if(out.length<3 && out.indexOf(q)===-1) out.push(q); });
+  return out;
+}
+
+var INTRO={
+  prix:"Côté budget, voici ce que dit la base de connaissances :",
+  delai:"Côté délais, voici l'essentiel :",
+  devis:"Voici comment procéder :",
+  technique:"Sur le plan technique :",
+  comparaison:"Pour vous aider à choisir :",
+  generale:""
+};
+
+function composeAnswer(query, found, intent){
+  var top=found.results[0], second=found.results[1];
+  if(intent.id==="salutation" && top.score<0.18){
+    return {html:"<p>Bonjour ! Je suis un assistant de démonstration : je cherche vos réponses dans une base de "+KB.length+" documents sur les services web et IA, avec un algorithme TF-IDF qui tourne dans votre navigateur.</p><p>Essayez une question sur les tarifs, la réservation en ligne ou les assistants IA — et regardez le panneau « Dans la machine » pour voir le calcul en direct.</p>",
+      meta:'<span class="tag accent">intention : salutation</span><span class="tag">confiance '+pct(intent.confidence)+'</span>',
+      suggestions:DEFAULT_SUGGESTIONS};
+  }
+  if(intent.id==="remerciement" && top.score<0.18){
+    return {html:"<p>Avec plaisir ! Si un sujet vous intéresse — site vitrine, boutique, automatisation — posez la question ou touchez une carte de la base ci-dessous.</p>",
+      meta:'<span class="tag accent">intention : remerciement</span><span class="tag">confiance '+pct(intent.confidence)+'</span>',
+      suggestions:DEFAULT_SUGGESTIONS};
+  }
+  if(intent.id==="aurevoir" && top.score<0.18){
+    return {html:"<p>À bientôt ! Le code de cette démo tient dans une seule page : tokenisation, TF-IDF, cosinus, intention et sentiment, sans aucun serveur.</p>",
+      meta:'<span class="tag accent">intention : au revoir</span><span class="tag">confiance '+pct(intent.confidence)+'</span>',
+      suggestions:DEFAULT_SUGGESTIONS};
+  }
+  if(top.score<0.09){
+    var close=found.results.filter(function(r){return r.score>0.02;}).slice(0,3);
+    var html="<p>Je n'ai pas trouvé de réponse fiable dans ma base pour cette question — mieux vaut le dire que d'inventer. Ma base couvre les sites web, le référencement, la réservation, l'IA et les tarifs.</p>";
+    if(close.length){
+      html+='<div class="src-line">Sujets les plus proches : <b>'+close.map(function(r){return esc(r.doc.title);}).join(" · ")+"</b></div>";
+    }
+    return {html:html,
+      meta:'<span class="tag">intention : '+esc(intent.label.toLowerCase())+'</span><span class="tag">meilleur score '+top.score.toFixed(3)+' — sous le seuil 0,09</span>',
+      suggestions:close.length?close.map(function(r){return r.doc.q;}):DEFAULT_SUGGESTIONS};
+  }
+  var intro=INTRO[intent.id]||"";
+  var html=(intro?"<p>"+intro+"</p>":"")+"<p>"+esc(top.doc.body)+"</p>";
+  html+='<div class="src-line">Source : <b>'+esc(top.doc.title)+'</b> · catégorie '+esc(top.doc.cat);
+  if(second && second.score>=0.6*top.score && second.score>0.1){
+    html+='<br>À lire aussi : <b>'+esc(second.doc.title)+"</b> ("+second.score.toFixed(2)+")";
+  }
+  html+="</div>";
+  return {html:html,
+    meta:'<span class="tag accent">intention : '+esc(intent.label.toLowerCase())+' · '+pct(intent.confidence)+'</span><span class="tag">pertinence '+pct(top.score)+'</span><span class="tag">'+found.ms.toFixed(1).replace(".",",")+' ms</span>',
+    suggestions:relatedSuggestions(top.doc, found.results)};
+}
+
+function barRow(label, value, display, cls){
+  return '<div class="bar-row"><span class="bl" title="'+esc(label)+'">'+esc(label)+'</span><span class="bv">'+display+'</span>'+
+    '<div class="bar-track"><div class="bar-fill '+(cls||"")+'" data-w="'+Math.max(0,Math.min(100,value*100))+'"></div></div></div>';
+}
+function animateBars(scope){
+  requestAnimationFrame(function(){
+    scope.querySelectorAll(".bar-fill").forEach(function(el){ el.style.width=el.getAttribute("data-w")+"%"; });
+  });
+}
+
+function renderInspector(query, found, intent, sent){
+  var top5=found.results.slice(0,5);
+  var maxScore=Math.max(top5[0].score,0.0001);
+  var html="";
+  html+='<div class="insp-sec"><h3>Tokenisation <span class="val">'+found.tokens.kept.length+' termes gardés</span></h3><div class="tokens">';
+  found.tokens.kept.forEach(function(t){ html+='<span class="tok">'+esc(t)+"</span>"; });
+  found.tokens.stopped.forEach(function(t){ html+='<span class="tok stop">'+esc(t)+"</span>"; });
+  if(!found.tokens.kept.length) html+='<span class="empty-note">Aucun terme significatif.</span>';
+  html+="</div></div>";
+
+  html+='<div class="insp-sec"><h3>Intention détectée <span class="val">'+esc(intent.label)+' · '+pct(intent.confidence)+"</span></h3>";
+  intent.ranking.forEach(function(r,i){
+    html+=barRow(r.label, r.p, pct(r.p), i===0?"accent":"dim");
+  });
+  html+="</div>";
+
+  html+='<div class="insp-sec"><h3>Pertinence des documents (cosinus) <span class="val">'+found.ms.toFixed(1).replace(".",",")+' ms</span></h3>';
+  top5.forEach(function(r,i){
+    html+=barRow(r.doc.title, r.score/maxScore, r.score.toFixed(3), i===0?"accent":"dim");
+  });
+  html+="</div>";
+
+  var top=found.results[0];
+  if(top.contrib.length){
+    var maxC=top.contrib[0].value||0.0001;
+    html+='<div class="insp-sec"><h3>Termes qui ont fait le score <span class="val">'+esc(top.doc.title)+"</span></h3>";
+    top.contrib.slice(0,5).forEach(function(c){
+      html+=barRow(c.term, c.value/maxC, c.value.toFixed(3), "accent");
+    });
+    html+="</div>";
+  }
+
+  var kws=keywords(query,5);
+  if(kws.length){
+    html+='<div class="insp-sec"><h3>Mots-clés de la question</h3><div class="tokens">';
+    kws.forEach(function(k){ html+='<span class="tok kw">'+esc(k.term)+' <b>'+k.weight.toFixed(1).replace(".",",")+"</b></span>"; });
+    html+="</div></div>";
+  }
+
+  html+='<div class="insp-sec"><h3>Sentiment de la phrase <span class="val">'+sent.label+'</span></h3>';
+  html+='<div class="gauge"><div class="gauge-marker" style="left:'+((sent.score+1)/2*100)+'%"></div></div>';
+  html+='<div class="gauge-labels"><span>négatif</span><span>neutre</span><span>positif</span></div>';
+  if(sent.pos.length||sent.neg.length){
+    html+='<p class="sent-words">'+
+      (sent.pos.length?'positif : <span class="pos">'+sent.pos.map(esc).join(", ")+"</span> ":"")+
+      (sent.neg.length?'négatif : <span class="negw">'+sent.neg.map(esc).join(", ")+"</span>":"")+"</p>";
+  } else {
+    html+='<p class="sent-words">Aucun mot du lexique de sentiment détecté.</p>';
+  }
+  html+="</div>";
+
+  var insp=$("inspector");
+  insp.innerHTML=html;
+  animateBars(insp);
+}
+
+var busy=false;
+function ask(query){
+  query=(query||"").trim();
+  if(!query||busy) return;
+  busy=true;
+  hideAutocomplete();
+  addMessage("user","<p>"+esc(query)+"</p>");
+  inputEl.value="";
+  var typing=addMessage("bot",'<span class="typing" aria-label="Recherche en cours"><i></i><i></i><i></i></span>');
+  var found=search(query);
+  var intent=classifyIntent(query);
+  var sent=sentiment(query);
+  var answer=composeAnswer(query,found,intent);
+  setTimeout(function(){
+    typing.remove();
+    addMessage("bot",answer.html,answer.meta);
+    renderSuggestions(answer.suggestions);
+    renderInspector(query,found,intent,sent);
+    $("statTime").innerHTML=found.ms.toFixed(1).replace(".",",")+"<em> ms</em>";
+    busy=false;
+    inputEl.focus({preventScroll:true});
+  }, 380);
+}
+
+$("composer").addEventListener("submit",function(e){ e.preventDefault(); ask(inputEl.value); });
+$("clearBtn").addEventListener("click",function(){
+  messagesEl.innerHTML="";
+  greet();
+  $("inspector").innerHTML='<p class="empty-note">Posez une question : vous verrez ici la tokenisation, l\'intention détectée, les scores de pertinence de chaque document et le sentiment de votre phrase — calculés en direct, dans votre navigateur.</p>';
+});
+
+function greet(){
+  addMessage("bot","<p>Bonjour ! Posez-moi une question sur la création de site, les tarifs, le référencement ou les assistants IA. Je cherche dans une base de "+KB.length+" documents, je classe les résultats par pertinence et je vous montre le calcul.</p>",
+    '<span class="tag accent">algorithme local</span><span class="tag">TF-IDF + cosinus</span><span class="tag">aucune API</span>');
+  renderSuggestions(DEFAULT_SUGGESTIONS);
+}
+greet();
+
+/* ---------- Autocomplétion classée par pertinence ---------- */
+var acEl=$("autocomplete"), acItems=[], acIndex=-1;
+function hideAutocomplete(){ acEl.hidden=true; acItems=[]; acIndex=-1; }
+inputEl.addEventListener("input",function(){
+  var q=inputEl.value.trim();
+  if(q.length<3){ hideAutocomplete(); return; }
+  var found=search(q);
+  acItems=found.results.filter(function(r){return r.score>0.05;}).slice(0,4);
+  if(!acItems.length){ hideAutocomplete(); return; }
+  acIndex=-1;
+  acEl.innerHTML=acItems.map(function(r,i){
+    return '<button type="button" class="ac-item" role="option" data-i="'+i+'"><span>'+esc(r.doc.q)+'</span><span class="ac-score">'+r.score.toFixed(2)+"</span></button>";
+  }).join("");
+  acEl.hidden=false;
+  acEl.querySelectorAll(".ac-item").forEach(function(btn){
+    btn.addEventListener("mousedown",function(e){ e.preventDefault(); ask(acItems[+btn.getAttribute("data-i")].doc.q); });
+  });
+});
+inputEl.addEventListener("keydown",function(e){
+  if(acEl.hidden) return;
+  if(e.key==="Escape"){ hideAutocomplete(); }
+  else if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+    e.preventDefault();
+    acIndex+= e.key==="ArrowDown"?1:-1;
+    if(acIndex<0) acIndex=acItems.length-1;
+    if(acIndex>=acItems.length) acIndex=0;
+    acEl.querySelectorAll(".ac-item").forEach(function(el,i){ el.classList.toggle("active",i===acIndex); });
+  } else if(e.key==="Enter" && acIndex>=0){
+    e.preventDefault();
+    ask(acItems[acIndex].doc.q);
+  }
+});
+inputEl.addEventListener("blur",function(){ setTimeout(hideAutocomplete,150); });
+
+/* ================================================================
+   Base de connaissances : filtres + recherche TF-IDF
+   ================================================================ */
+var categories=["Toutes"];
+KB.forEach(function(d){ if(categories.indexOf(d.cat)===-1) categories.push(d.cat); });
+var activeCat="Toutes", kbQuery="";
+var filtersEl=$("kbFilters"), kbSearchEl=$("kbSearch");
+categories.forEach(function(cat){
+  var b=document.createElement("button");
+  b.type="button"; b.className="filter-btn"; b.textContent=cat;
+  b.setAttribute("aria-pressed", cat==="Toutes"?"true":"false");
+  b.addEventListener("click",function(){
+    activeCat=cat;
+    filtersEl.querySelectorAll(".filter-btn").forEach(function(x){ x.setAttribute("aria-pressed", x===b?"true":"false"); });
+    renderKB();
+  });
+  filtersEl.insertBefore(b, kbSearchEl.parentNode);
+});
+kbSearchEl.addEventListener("input",function(){ kbQuery=kbSearchEl.value.trim(); renderKB(); });
+
+function renderKB(){
+  var grid=$("kbGrid");
+  var scores=null;
+  if(kbQuery.length>=2){
+    scores={};
+    search(kbQuery).results.forEach(function(r){ scores[r.doc.id]=r.score; });
+  }
+  var docs=KB.filter(function(d){
+    if(activeCat!=="Toutes" && d.cat!==activeCat) return false;
+    if(scores && scores[d.id]<0.03) return false;
+    return true;
+  });
+  if(scores) docs.sort(function(a,b){return scores[b.id]-scores[a.id];});
+  if(!docs.length){
+    grid.innerHTML='<p class="kb-none">Aucun document ne correspond. Essayez un autre mot — par exemple « réservation », « prix » ou « sécurité ».</p>';
+    return;
+  }
+  grid.innerHTML=docs.map(function(d){
+    var scoreHtml="";
+    if(scores){
+      scoreHtml='<div class="kb-score"><div class="bar-track"><div class="bar-fill accent" data-w="'+Math.min(100,scores[d.id]*100)+'"></div></div><span class="bv">pertinence '+scores[d.id].toFixed(3)+"</span></div>";
+    }
+    return '<button type="button" class="kb-card" data-q="'+esc(d.q)+'"><span class="kb-cat">'+esc(d.cat)+"</span><h3>"+esc(d.title)+"</h3><p>"+esc(d.body)+"</p>"+scoreHtml+"</button>";
+  }).join("");
+  grid.querySelectorAll(".kb-card").forEach(function(card){
+    card.addEventListener("click",function(){
+      $("chatCard").scrollIntoView({behavior:"smooth",block:"start"});
+      ask(card.getAttribute("data-q"));
+    });
+  });
+  animateBars(grid);
+}
+renderKB();
+
+/* ================================================================
+   Analyse de texte libre
+   ================================================================ */
+var EXAMPLES=[
+ "Notre nouveau site est rapide, moderne et facile à utiliser. Les clients réservent en ligne, les clients reviennent, et le référencement du site progresse chaque semaine. Seul bémol : la page contact reste lente sur mobile, ce qui est frustrant pour les clients.",
+ "Je suis très déçu : le site est lent, compliqué à mettre à jour et invisible sur Google. Les clients se plaignent, les réservations sont difficiles et le design paraît complètement dépassé. Il faut une refonte urgente.",
+ "Merci pour le travail impeccable ! La boutique en ligne est claire, le paiement fluide et les ventes progressent. Formation simple, suivi fiable, je recommande vivement."
+];
+var exampleIdx=0;
+function analyzeText(){
+  var text=$("anaInput").value.trim();
+  var out=$("anaResults");
+  if(!text){ out.innerHTML='<div class="card ana-card"><p class="empty-note">Collez un texte puis lancez l\'analyse.</p></div>'; return; }
+  var words=text.match(/[A-Za-z\u00C0-\u00FF0-9]+(?:['\u2019-][A-Za-z\u00C0-\u00FF0-9]+)*/g)||[];
+  var sentences=text.split(/[.!?…]+/).filter(function(s){return s.trim().length>0;});
+  var rawToks=normalize(text).split(/[^a-z0-9]+/).filter(Boolean);
+  var unique={}; rawToks.forEach(function(t){unique[t]=1;});
+  var diversity=rawToks.length?Object.keys(unique).length/rawToks.length:0;
+  var kws=keywords(text,7);
+  var maxKw=kws.length?kws[0].weight:1;
+  var sent=sentiment(text);
+  var readSec=Math.max(1,Math.round(words.length/3.3));
+
+  var html='<div class="card ana-card"><div class="insp-sec"><h3>Statistiques</h3><div class="stat-row">';
+  html+='<div class="stat"><div class="n">'+words.length+'</div><div class="l">mots</div></div>';
+  html+='<div class="stat"><div class="n">'+sentences.length+'</div><div class="l">phrases</div></div>';
+  html+='<div class="stat"><div class="n">'+pct(diversity)+'</div><div class="l">diversité lexicale</div></div>';
+  html+='<div class="stat"><div class="n">'+readSec+' s</div><div class="l">lecture estimée</div></div>';
+  html+="</div></div>";
+
+  html+='<div class="insp-sec" style="margin-top:20px"><h3>Mots-clés (TF-IDF)</h3>';
+  kws.forEach(function(k){ html+=barRow(k.term+(k.count>1?" ×"+k.count:""), k.weight/maxKw, k.weight.toFixed(2), "accent"); });
+  html+="</div>";
+
+  html+='<div class="insp-sec" style="margin-top:20px"><h3>Sentiment <span class="val">'+sent.label+" · "+sent.score.toFixed(2).replace(".",",")+"</span></h3>";
+  html+='<div class="gauge"><div class="gauge-marker" style="left:'+((sent.score+1)/2*100)+'%"></div></div>';
+  html+='<div class="gauge-labels"><span>négatif</span><span>neutre</span><span>positif</span></div>';
+  if(sent.pos.length||sent.neg.length){
+    html+='<p class="sent-words">'+
+      (sent.pos.length?'positif : <span class="pos">'+sent.pos.map(esc).join(", ")+"</span><br>":"")+
+      (sent.neg.length?'négatif : <span class="negw">'+sent.neg.map(esc).join(", ")+"</span>":"")+"</p>";
+  } else html+='<p class="sent-words">Aucun mot du lexique de sentiment détecté.</p>';
+  html+="</div></div>";
+  out.innerHTML=html;
+  animateBars(out);
+}
+$("anaBtn").addEventListener("click",analyzeText);
+$("anaExampleBtn").addEventListener("click",function(){
+  exampleIdx=(exampleIdx+1)%EXAMPLES.length;
+  $("anaInput").value=EXAMPLES[exampleIdx];
+  analyzeText();
+});
+analyzeText();
+
+/* Révélation douce des sections */
+if("IntersectionObserver" in window){
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } });
+  },{threshold:0.08});
+  document.querySelectorAll(".reveal").forEach(function(el){ io.observe(el); });
+} else {
+  document.querySelectorAll(".reveal").forEach(function(el){ el.classList.add("in"); });
+}
+</script>
+</body>
+</html>
